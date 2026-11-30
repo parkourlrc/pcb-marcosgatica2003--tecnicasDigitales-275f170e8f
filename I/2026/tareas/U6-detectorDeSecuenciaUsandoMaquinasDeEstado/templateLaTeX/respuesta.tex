@@ -1,0 +1,467 @@
+\section{MÁQUINA DE MOORE CON FFD}
+\sangria{} Para detectar la secuencia 1101 se necesitan 5 estados: uno donde se mantiene esperando el primer 1 de la secuencia y el resto por cada bit de la misma.
+\begin{itemize}[nosep]
+	\item $S_0$ $Y = 0$:  estado inicial sin coincidencias.
+	\item $S_1$ $Y = 0$:  se recibió 1 
+	\item $S_2$ $Y = 0$:  se recibió 11 
+	\item $S_3$ $Y = 0$:  se recibió 110
+	\item $S_4$ $Y = 1$:  se recibió 1101
+\end{itemize}
+\subsection{Asignación binaria y tabla de excitación FLIP FLOP D}
+\sangria{} Con 5 estados se necesitan:
+\[
+	2^3 = 8 \geq 5
+\]
+o sea 3 flip flops D cuyas salidas son $Q_2,Q_1$ y $Q_0$, siendo $Q_2$ el MSB. El resto de estados 101, 110 y 111 no serán relevantes, se pondrán como condiciones ''no importa''.
+\begin{center}
+\begin{tabular}{ccccc}
+\hline\hline
+\rowcolor[HTML]{FFFFC7} 
+$Q_2Q_1Q_0$   & X     & $Q_2(t+1)Q_1(t+1)Q_0(t+1)$ & Y & Estado   \\ \hline
+000           & 0     & 000                        & 0 & $S_0$    \\
+000           & 1     & 001                        & 0 & $S_0$    \\
+001           & 0     & 000                        & 0 & $S_1$    \\
+001           & 1     & 010                        & 0 & $S_1$    \\
+010           & 0     & 011                        & 0 & $S_2$    \\
+010           & 1     & 010                        & 0 & $S_2$    \\
+011           & 0     & 000                        & 0 & $S_3$    \\
+011           & 1     & 100                        & 0 & $S_3$    \\
+100           & 0     & 000                        & 1 & $S_4$    \\
+100           & 1     & 010                        & 1 & $S_4$    \\
+101, 110, 111 & 0 / 1 & XXX                        & X & Sin usar \\ \hline\hline
+\end{tabular}
+\end{center}
+\subsection{Simplificación por Karnaugh}
+\begin{center}
+	\begin{karnaugh-map}[4][4][1][$Q_0X$][$Q_2Q_1$]
+		\minterms{7}
+		\terms{12,13,15,14,10,11}{X}
+		\implicant{7}{15}
+	\end{karnaugh-map}
+\end{center}
+\[
+	D_2 = Q_1\cdot{}Q_0\cdot{}X
+\]
+\begin{center}
+	\begin{karnaugh-map}[4][4][1][$Q_0X$][$Q_2Q_1$]
+		\minterms{3,4,5,9}
+		\terms{12,13,15,14,10,11}{X}
+		\implicant{4}{13}
+		\implicant{13}{11}
+		\implicantedge{3}{3}{11}{11}
+	\end{karnaugh-map}
+\end{center}
+\[
+	D_1 = Q_1\cdot{}\overline{Q_0}+Q_2\cdot{}X+\overline{Q_1}\cdot{}Q_0\cdot{}X
+\]
+\begin{center}
+	\begin{karnaugh-map}[4][4][1][$Q_0X$][$Q_2Q_1$]
+		\minterms{1,4}
+		\terms{12,13,15,14,10,11}{X}
+		\implicant{1}{1}
+		\implicant{4}{12}
+	\end{karnaugh-map}
+\end{center}
+\[
+	D_0 = \overline{Q_2}\cdot\overline{Q_1}\cdot\overline{Q_0}\cdot{}X+Q_1\cdot\overline{Q_0}\cdot\overline{X}
+\]
+
+\noindent{} La salida depende solo del estado actual y es 1 en 100, vale 0 siempre que $Q_2 = 0$ y es X en 101,110 y 111.
+\[
+	Y = Q_2
+\]
+\subsection{Captura simulación}
+\imagen[Simulación en Falstad]{13cm}{./imagenes/simulacionMooreD.png}
+\subsection{Código Verilog}
+\begin{lstlisting}
+module detector1101Moore (
+    input  wire clk,
+    input  wire reset,
+    input  wire X,
+    output wire Y
+);
+    parameter [2:0] S0 = 3'b000,
+                    S1 = 3'b001,
+                    S2 = 3'b010,
+                    S3 = 3'b011,
+                    S4 = 3'b100;
+
+    reg [2:0] state, nextState;
+
+    always @(posedge clk or posedge reset) begin
+        if (reset)  state <= S0;
+        else	    state <= nextState;
+    end
+ 
+    always @(*) begin
+        case (state)
+            S0: nextState = (X) ? S1 : S0;
+            S1: nextState = (X) ? S2 : S0;
+            S2: nextState = (X) ? S2 : S3;
+            S3: nextState = (X) ? S4 : S0;
+            S4: nextState = (X) ? S2 : S0;
+            default: nextState = S0;
+        endcase
+    end
+
+    assign Y = (state == S4);
+endmodule
+\end{lstlisting}
+
+\section{MÁQUINA DE MOORE CON FFJK}
+\subsection{Tabla de excitación FFJK}
+\begin{center}
+\begin{tabular}{cccccccc}
+\hline\hline
+\rowcolor[HTML]{FFFFC7} 
+$Q_2Q_1Q_0$   & X     & $Q_2(t+1)Q_1(t+1)Q_0(t+1)$ & Y & Estado   & $JK_2$ & $JK_1$ & $JK_0$ \\ \hline
+000           & 0     & 000                        & 0 & $S_0$    & 0X     & 0X     & 0X     \\
+000           & 1     & 001                        & 0 & $S_0$    & 0X     & 0X     & 1X     \\
+001           & 0     & 000                        & 0 & $S_1$    & 0X     & 0X     & X1     \\
+001           & 1     & 010                        & 0 & $S_1$    & 0X     & 1X     & X1     \\
+010           & 0     & 011                        & 0 & $S_2$    & 0X     & X0     & 1X     \\
+010           & 1     & 010                        & 0 & $S_2$    & 0X     & X0     & 0X     \\
+011           & 0     & 000                        & 0 & $S_3$    & 0X     & X1     & X1     \\
+011           & 1     & 100                        & 0 & $S_3$    & 1X     & X1     & X1     \\
+100           & 0     & 000                        & 1 & $S_4$    & X1     & 0X     & 0X     \\
+100           & 1     & 010                        & 1 & $S_4$    & X1     & 1X     & 0X     \\
+101, 110, 111 & 0 / 1 & XXX                        & X & Sin usar & XX     & XX     & XX     \\ \hline\hline
+\end{tabular}
+\end{center}
+\subsection{Mapas de Karnaugh}
+
+\midTitle{Black}{FFJK2}{}
+\begin{center}
+	\begin{karnaugh-map}[4][4][1][$Q_0X$][$Q_2Q_1$]
+		\minterms{7}
+		\terms{12,13,15,14,8,9,11,10}{X}
+		\implicant{7}{15}
+	\end{karnaugh-map}
+\end{center}
+\[
+	J_2 = Q_1\cdot{}Q_0\cdot{}X
+\]
+\begin{center}
+	\begin{karnaugh-map}[4][4][1][$Q_0X$][$Q_2Q_1$]
+		\terms{0,1,3,2,4,5,6,7,12,13,15,14,11,10}{X}
+		\minterms{8,9}
+	\end{karnaugh-map}
+\end{center}
+\[
+	K_2 = 1
+\]
+\newpage
+\midTitle{Black}{FFJK1}{}
+\begin{center}
+	\begin{karnaugh-map}[4][4][1][$Q_0X$][$Q_2Q_1$]
+		\minterms{3,9}
+		\terms{4,5,7,6,11,10,12,13,15,14}{X}
+		\implicant{3}{11}
+		\implicant{13}{11}
+	\end{karnaugh-map}
+\end{center}
+\[
+	J_1 = X\cdot{}(Q_2 + Q_0)
+\]
+\begin{center}
+	\begin{karnaugh-map}[4][4][1][$Q_0X$][$Q_2Q_1$]
+		\minterms{7,6}
+		\terms{0,1,3,2,12,13,15,14,8,9,11,10}{X}
+		\implicant{3}{10}
+	\end{karnaugh-map}
+\end{center}
+\[
+	K_1 = Q_0
+\]
+
+\midTitle{Black}{FFJK0}{}
+
+\begin{center}
+	\begin{karnaugh-map}[4][4][1][$Q_0X$][$Q_2Q_1$]
+		\minterms{1,4}
+		\terms{3,2,7,6,12,13,15,14,11,10}{X}
+		\implicant{1}{3}
+		\implicantedge{4}{12}{6}{14}
+	\end{karnaugh-map}
+\end{center}
+\[
+	J_0 = \overline{Q_2}\cdot\overline{Q_1}\cdot{}X+Q_1\cdot\overline{X}
+\]
+\begin{center}
+	\begin{karnaugh-map}[4][4][1][$Q_0X$][$Q_2Q_1$]
+		\minterms{3,2,7,6}
+		\terms{0,1,4,5,12,13,14,15,8,9,10,11}{X}
+	\end{karnaugh-map}
+\end{center}
+\[
+	K_0 = 1
+\]
+\noindent{} La salida sigue siendo la misma que en FFD:
+\[
+	Y = Q_2
+\]
+
+\subsection{Captura simulación}
+\imagen[Simulación en Falstad]{12cm}{./imagenes/mooreJK.png}
+\newpage
+\subsection{Verilog}
+\begin{lstlisting}
+module flip_flop_jk (
+    input  wire clk,
+    input  wire reset,
+    input  wire j,
+    input  wire k,
+    output reg  q
+);
+    always @(posedge clk or posedge reset) begin
+        if (reset)
+            q <= 1'b0;
+        else begin
+            case ({j, k})
+                2'b00: q <= q;      // Memoria
+                2'b01: q <= 1'b0;   // Reset
+                2'b10: q <= 1'b1;   // Set
+                2'b11: q <= ~q;     // Toggle
+            endcase
+        end
+    end
+endmodule
+
+module detector1101MooreFfjk (
+    input  wire clk,
+    input  wire reset,
+    input  wire X,
+    output wire Y
+);
+    wire [2:0] Q;
+    wire J2, K2, J1, K1, J0, K0;
+
+    assign J2 = Q[1] & Q[0] & X;
+    assign K2 = 1'b1;
+
+    assign J1 = X & (Q[2] | Q[0]);
+    assign K1 = Q[0];
+
+    assign J0 = (~Q[2] & ~Q[1] & X) | (Q[1] & ~X);
+    assign K0 = 1'b1;
+
+    flip_flop_jk FF2 (.clk(clk), .reset(reset), .j(J2), .k(K2), .q(Q[2]));
+    flip_flop_jk FF1 (.clk(clk), .reset(reset), .j(J1), .k(K1), .q(Q[1]));
+    flip_flop_jk FF0 (.clk(clk), .reset(reset), .j(J0), .k(K0), .q(Q[0]));
+
+    assign Y = Q[2];
+endmodule
+\end{lstlisting}
+\section{MÁQUINA DE MEALY CON FFD}
+\subsection{Asignación binaria y tabla de excitación}
+\sangria{} Se van a usar 4 estados, es 1 por la cantidad de bits de la secuencia:
+\begin{itemize}[nosep]
+	\item $S_0$: inicio
+	\item $S_1$: se recibió un 1
+	\item $S_2$: se recibió 11
+	\item $S_3$: se recibió 110
+\end{itemize}
+En $S_3$ al recibir $X=1$ se completa la secuencia, la salida $Y=1$ y por solapamiento la máquina transita a $S_1$. Mencionado esto, se van a usar dos Flip flops.
+
+\begin{center}
+\begin{tabular}{ccccc}
+\hline\hline
+\rowcolor[HTML]{FFFFC7} 
+$Q_1Q_0$ & X & $Q_1(t+1)Q_0(t+1)$ & Y & Estado \\ \hline
+00       & 0 & 00                 & 0 & $S_0$  \\
+00       & 1 & 01                 & 0 & $S_0$  \\
+01       & 0 & 00                 & 0 & $S_1$  \\
+01       & 1 & 10                 & 0 & $S_1$  \\
+10       & 0 & 11                 & 0 & $S_2$  \\
+10       & 1 & 10                 & 0 & $S_2$  \\
+11       & 0 & 00                 & 0 & $S_3$  \\
+11       & 1 & 01                 & 1 & $S_3$ 
+\end{tabular}
+\end{center}
+\subsection{Mapas de Karnaugh}
+\midTitle{Black}{FFD1}{}
+\begin{center}
+	\begin{karnaugh-map}[2][4][1][$X$][$Q_2Q_1$]
+		\minterms{3,4,5}
+		\implicant{3}{3}
+		\implicant{4}{5}
+	\end{karnaugh-map}
+\end{center}
+\[
+	D_1 = Q_1\cdot{}\overline{Q_0}+\overline{Q_1}\cdot{}Q_0\cdot{}X
+\]
+\midTitle{Black}{FFD0}{}
+\begin{center}
+	\begin{karnaugh-map}[2][4][1][$X$][$Q_2Q_1$]
+		\minterms{1,7,4}
+	\end{karnaugh-map}
+\end{center}
+\[
+	D_0 = \overline{Q_1}\cdot\overline{Q_0}\cdot{}X + Q_1\cdot\overline{Q_0}\cdot\overline{X} + Q_1\cdot{}Q_0\cdot{}X
+\]
+\[
+	D_0 = X\cdot{}(Q_1 \odot Q_0) + Q_1\cdot\overline{Q_0}\cdot{}\overline{X}
+\]
+\noindent{} Y = 1 únicamente en en $Q_1Q_0 = 11 y X=1$:
+\[
+	Y = Q_1\cdot{}Q_0\cdot{}X
+\]
+
+\subsection{Captura simulación}
+\imagen[Simulación en Falstad]{12cm}{./imagenes/mealyD.png}
+\subsection{Código de Verilog}
+\begin{lstlisting}
+module detector1101Mealy (
+    input  wire clk,
+    input  wire reset,
+    input  wire X,
+    output wire Y
+);
+    parameter [1:0] S0 = 2'b00,
+                    S1 = 2'b01,
+                    S2 = 2'b10,
+                    S3 = 2'b11;
+
+    reg [1:0] state, nextState;
+
+    always @(posedge clk or posedge reset) begin
+        if (reset)
+            state <= S0;
+        else
+            state <= nextState;
+    end
+
+    always @(*) begin
+        case (state)
+            S0: nextState = (X) ? S1 : S0;
+            S1: nextState = (X) ? S2 : S0;
+            S2: nextState = (X) ? S2 : S3;
+            S3: nextState = (X) ? S1 : S0;
+            default: nextState = S0;
+        endcase
+    end
+
+    assign Y = (state == S3) & X;
+endmodule
+\end{lstlisting}
+\section{MÁQUINA DE MEALY CON FFJK}
+\subsection{Tabla de excitación}
+\begin{center}
+\begin{tabular}{ccccccc}
+\hline\hline
+\rowcolor[HTML]{FFFFC7} 
+$Q_1Q_0$ & X & $Q_1(t+1)Q_0(t+1)$ & Y & Estado & $JK_1$ & $JK_0$ \\ \hline
+00       & 0 & 00                 & 0 & $S_0$  & 0X     & 0X     \\
+00       & 1 & 01                 & 0 & $S_0$  & 0X     & 1X     \\
+01       & 0 & 00                 & 0 & $S_1$  & 0X     & X1     \\
+01       & 1 & 10                 & 0 & $S_1$  & 1X     & X1     \\
+10       & 0 & 11                 & 0 & $S_2$  & X0     & 1X     \\
+10       & 1 & 10                 & 0 & $S_2$  & X0     & 0X     \\
+11       & 0 & 00                 & 0 & $S_3$  & X1     & X1     \\
+11       & 1 & 01                 & 1 & $S_3$  & X1     & X0     \\ \hline\hline
+\end{tabular}
+\end{center}
+\subsection{Mapas de Karnaugh}
+\midTitle{Black}{FFJK1}{}
+\begin{center}
+	\begin{karnaugh-map}[2][4][1][$X$][$Q_1Q_0$]
+		\minterms{3}
+		\terms{6,7,4,5}{X}
+		\implicant{3}{7}
+	\end{karnaugh-map}
+\end{center}
+\[
+	J_1 = Q_0\cdot{}X
+\]
+\newpage
+\begin{center}
+	\begin{karnaugh-map}[2][4][1][$X$][$Q_1Q_0$]
+		\minterms{6,7}
+		\terms{0,1,2,3}{X}
+		\implicant{2}{7}
+	\end{karnaugh-map}
+\end{center}
+\[
+	K_1 = Q_0
+\]
+
+\midTitle{Black}{FFJK0}{}
+\begin{center}
+	\begin{karnaugh-map}[2][4][1][$X$][$Q_1Q_0$]
+		\minterms{1,4}
+		\terms{2,3,6,7}{X}
+		\implicant{6}{4}
+		\implicant{1}{3}
+	\end{karnaugh-map}
+\end{center}
+\[
+	J_0 = \overline{Q_1}\cdot{}X + Q_1\cdot\overline{X}
+\]
+\[
+	J_0 = Q_1\oplus{}X
+\]
+\begin{center}
+	\begin{karnaugh-map}[2][4][1][$X$][$Q_1Q_0$]
+		\minterms{2,3,6}
+		\terms{0,1,4,5}{X}
+		\implicant{0}{4}
+		\implicant{2}{3}
+	\end{karnaugh-map}
+\end{center}
+\[
+	K_0 = \overline{Q_1}+\overline{X}
+\]
+\[
+	K_0 = \overline{Q_1\cdot{}X}
+\]
+\newpage
+\noindent{} Y = 1 únicamente en en $Q_1Q_0 = 11 y X=1$:
+\[
+	Y = Q_1\cdot{}Q_0\cdot{}X
+\]
+
+\subsection{Captura simulación}
+\imagen[Simulación en Falstad]{12cm}{./imagenes/mealyJK.png}
+\subsection{Código Verilog}
+\begin{lstlisting}
+module flip_flop_jk (
+    input  wire clk,
+    input  wire reset,
+    input  wire j,
+    input  wire k,
+    output reg  q
+);
+    always @(posedge clk or posedge reset) begin
+        if (reset)
+            q <= 1'b0;
+        else begin
+            case ({j, k})
+                2'b00: q <= q;      // Memoria
+                2'b01: q <= 1'b0;   // Reset
+                2'b10: q <= 1'b1;   // Set
+                2'b11: q <= ~q;     // Toggle
+            endcase
+        end
+    end
+endmodule
+module detector1101MealyFfjk (
+    input  wire clk,
+    input  wire reset,
+    input  wire X,
+    output wire Y
+);
+    wire [1:0] Q;
+    wire J1, K1, J0, K0;
+
+    assign J1 = Q[0] & X;
+    assign K1 = Q[0];
+
+    assign J0 = Q[1] ^ X;
+    assign K0 = ~(Q[1] & X);
+
+    flip_flop_jk FF1 (.clk(clk), .reset(reset), .j(J1), .k(K1), .q(Q[1]));
+    flip_flop_jk FF0 (.clk(clk), .reset(reset), .j(J0), .k(K0), .q(Q[0]));
+
+    assign Y = Q[1] & Q[0] & X;
+endmodule
+\end{lstlisting}
