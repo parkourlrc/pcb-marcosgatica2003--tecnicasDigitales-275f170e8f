@@ -1,0 +1,5 @@
+set -tmpdir "/home/xilinx/proyectos/tareaU6/xst/projnav.tmp"
+set -xsthdpdir "/home/xilinx/proyectos/tareaU6/xst"
+elaborate
+-ifn maquinaMoore.prj
+-ifmt mixed

@@ -1,0 +1,5 @@
+set -tmpdir "/home/xilinx/proyectos/mealy/xst/projnav.tmp"
+set -xsthdpdir "/home/xilinx/proyectos/mealy/xst"
+elaborate
+-ifn maquinaMealy.prj
+-ifmt mixed
